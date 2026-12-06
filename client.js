@@ -3725,15 +3725,9 @@ body[data-ds-dark-theme] .dshp-rewind-item span{color:var(--dsw-alias-label-tert
 
 		function hasInlinePurgeEntry() {
 			if (typeof document === "undefined") return false;
-			if (document.querySelector("[data-testid='dsh-purge-hero-chip'], [data-testid='dsh-purge-tab-chip']")) return true;
-			const nodes = document.querySelectorAll("button, [role='tab'], [role='button'], [class*='chip']");
-			for (let i = 0; i < nodes.length; i += 1) {
-				const el = nodes[i];
-				if (!el || el.classList.contains("dshp-launch")) continue;
-				if (el.closest && el.closest(".dshp-dock, .dshp-launch")) continue;
-				if (String(el.textContent || "").trim() === "dsh-purge") return true;
-			}
-			return false;
+			// 只认本插件自己挂上去的 chip。0.2.2 改版后页面里可能出现别的同名文本，
+			// 扫文本会把浮窗入口永久藏掉（表现为“装上了但没有按钮”）。
+			return Boolean(document.querySelector("[data-testid='dsh-purge-hero-chip'], [data-testid='dsh-purge-tab-chip']"));
 		}
 
 		function PurgeLauncher() {
@@ -3924,6 +3918,35 @@ body[data-ds-dark-theme] .dshp-rewind-item span{color:var(--dsw-alias-label-tert
 				id: "dsh-purge-dock",
 				order: 50,
 			}, () => h(react.Fragment, null, h(WelcomeNotice), h(PurgeLauncher), h(PurgeDock), h(HeroNewSessionMount), h(TabRowPurgeMount))));
+			// 兜底入口：槽位没被渲染（宿主改版/槽名变化）时，用 createRoot 把整棵浮层挂到 body，
+			// 否则用户会看到“插件装上了但没有任何入口”。槽位正常渲染时这里什么都不做。
+			ctx.effect(() => {
+				let cleanup = null;
+				const arm = () => {
+					if (typeof document === "undefined" || !document.body) return;
+					if (document.querySelector("[data-testid='dsh-purge-launch']")) return;
+					if (document.querySelector("[data-dsh-purge-fallback='1']")) return;
+					let rd = null;
+					try { rd = require("react-dom"); } catch { rd = null; }
+					if (!rd || typeof rd.createRoot !== "function") return;
+					const host = document.createElement("div");
+					host.setAttribute("data-dsh-purge-fallback", "1");
+					document.body.appendChild(host);
+					const style = document.createElement("style");
+					style.setAttribute("data-dsh-purge-ui", "1");
+					style.textContent = PURGE_CSS;
+					document.head.appendChild(style);
+					const root = rd.createRoot(host);
+					root.render(h(react.Fragment, null, h(PurgeLauncher), h(PurgeDock)));
+					cleanup = () => {
+						try { root.unmount(); } catch { /* ignore */ }
+						try { host.remove(); } catch { /* ignore */ }
+						try { style.remove(); } catch { /* ignore */ }
+					};
+				};
+				const timer = window.setTimeout(arm, 2500);
+				return () => { window.clearTimeout(timer); if (cleanup) cleanup(); };
+			}, "dsh-purge: fallback launcher");
 			try {
 				if (typeof ctx.inject === "function") {
 					ctx.inject(["sessions", "uiWorkspace", "workspaces", "conversation"], (host) => installRewindUi(host));
