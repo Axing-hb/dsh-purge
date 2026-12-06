@@ -3069,6 +3069,31 @@ body[data-ds-dark-theme] .dshp-rewind-item span{color:var(--dsw-alias-label-tert
 			}
 		}
 
+		// 浮层错误边界：任何子组件抛错都写进 client-boot.log 并降级成最小入口，
+		// 不再出现「白屏且没有任何按钮」这种无从排查的状态。
+		class DshPurgeSafe extends Component {
+			constructor(p) { super(p); this.state = { failed: false, msg: "" }; }
+			static getDerivedStateFromError(error) {
+				return { failed: true, msg: String((error && error.message) || error).slice(0, 300) };
+			}
+			componentDidCatch(error) {
+				dshPurgeTrace("overlay:error", { msg: String((error && error.message) || error).slice(0, 300) });
+				try { console.error("[dsh-purge] overlay:", error); } catch { /* ignore */ }
+			}
+			render() {
+				if (this.state.failed) {
+					return h("button", {
+						type: "button",
+						className: "dshp-launch",
+						"data-testid": "dsh-purge-launch",
+						title: this.state.msg || "dsh-purge",
+						onClick: () => toggleDock(),
+					}, "dsh-purge");
+				}
+				return this.props.children;
+			}
+		}
+
 		class ContinueSafe extends Component {
 			constructor(p) { super(p); this.state = { failed: false }; }
 			static getDerivedStateFromError() { return { failed: true }; }
@@ -3423,6 +3448,25 @@ body[data-ds-dark-theme] .dshp-rewind-item span{color:var(--dsw-alias-label-tert
 			try { window.localStorage.setItem(WELCOME_KEY, "1"); } catch { /* ignore */ }
 		}
 
+		// 侧栏状态总线。第一阶段删演练台时这段被一起切掉了（当时它夹在
+		// readDrillAuth 与 openDockClean 之间），导致 useDock() 运行时未定义、
+		// React 错误边界吞异常、入口和面板全都不渲染。这里补回。
+		let dockBus = { open: false, tab: "clean", authOpen: false, pending: "tab", listeners: new Set() };
+		function getDock() { return dockBus; }
+		function setDock(patch) {
+			dockBus = Object.assign({}, dockBus, patch);
+			dockBus.listeners.forEach((fn) => { try { fn(dockBus); } catch { /* ignore */ } });
+		}
+		function useDock() {
+			const [st, setSt] = useState(dockBus);
+			useEffect(() => {
+				const fn = (next) => setSt(next);
+				dockBus.listeners.add(fn);
+				return () => { dockBus.listeners.delete(fn); };
+			}, []);
+			return st;
+		}
+
 		function openDockClean() {
 			setDock({ open: true, tab: "clean", authOpen: false, pending: "tab" });
 		}
@@ -3760,7 +3804,15 @@ body[data-ds-dark-theme] .dshp-rewind-item span{color:var(--dsw-alias-label-tert
 					clearInterval(iv);
 				};
 			}, []);
-			if (st.open || hide) return null;
+			if (st.open || hide) {
+				dshPurgeTrace("launcher:hidden", {
+					open: Boolean(st.open),
+					hide: Boolean(hide),
+					chip: Boolean(typeof document !== "undefined" && document.querySelector("[data-testid='dsh-purge-hero-chip'], [data-testid='dsh-purge-tab-chip']")),
+				});
+				return null;
+			}
+			dshPurgeTrace("launcher:shown", { open: Boolean(st.open), hide: Boolean(hide) });
 			return h("button", {
 				type: "button",
 				className: "dshp-launch",
@@ -3945,7 +3997,7 @@ body[data-ds-dark-theme] .dshp-rewind-item span{color:var(--dsw-alias-label-tert
 					order: 50,
 				}, () => {
 					dshPurgeTrace("overlay:render");
-					return h(react.Fragment, null, h(WelcomeNotice), h(PurgeLauncher), h(PurgeDock), h(HeroNewSessionMount), h(TabRowPurgeMount));
+					return h(DshPurgeSafe, null, h(react.Fragment, null, h(WelcomeNotice), h(PurgeLauncher), h(PurgeDock), h(HeroNewSessionMount), h(TabRowPurgeMount)));
 				}));
 				dshPurgeTrace("apply:slots-injected");
 			} catch (e) {
@@ -3975,7 +4027,7 @@ body[data-ds-dark-theme] .dshp-rewind-item span{color:var(--dsw-alias-label-tert
 					style.setAttribute("data-dsh-purge-ui", "1");
 					style.textContent = PURGE_CSS;
 					document.head.appendChild(style);
-					const tree = h(react.Fragment, null, h(PurgeLauncher), h(PurgeDock));
+					const tree = h(DshPurgeSafe, null, h(react.Fragment, null, h(PurgeLauncher), h(PurgeDock)));
 					let unmount = () => {};
 					if (typeof rd.createRoot === "function") {
 						const root = rd.createRoot(host);
