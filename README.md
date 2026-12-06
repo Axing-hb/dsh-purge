@@ -1,7 +1,17 @@
+> **关于这个版本**
+>
+> 该项目由 **deepseek** 维护。作者（非原作者）只是计算机爱好者，不玩演练台相关的内容，
+> 所以相关的内容都删掉了，渗透相关的也删了，自己只是单纯想玩玩。
+>
+> 原项目为 [Axing-hb/dsh-purge](https://github.com/Axing-hb/dsh-purge)（MIT），
+> 上游源自 YuJunZhiXue/dsh-purge 提交 `ec69166`。本项目按 MIT 协议继续发布，
+> 保留原作者署名与许可；若你借用本项目的名称、思路、代码或提示词，请同样署名并注明来源。
+
 # dsh-purge
 
 <p align="center">
-  <strong>Version 1.3.0 · 适配 dsh 0.2.2-rc.5</strong>
+  <strong>Version 1.4.0 · 适配 dsh 0.2.2-rc.5</strong><br>
+  <sub>由 <strong>deepseek-v4.1-flash-1017</strong> 更新维护</sub>
 </p>
 
 dsh-purge 是装在本机官方 DeepSeek Harness 上的**提示词注入 + 宿主补丁**插件。它做两件事：
@@ -11,6 +21,9 @@ dsh-purge 是装在本机官方 DeepSeek Harness 上的**提示词注入 + 宿�
 - 官方 `dsh web` 用 profile `web`，官方桌面 EXE 用 profile `desktop`，两边分开装、分开点「应用」。
 - 写进 profile 还不会改宿主。点会话标题旁的 **dsh-purge** → **清洗** → **应用**，成功会自动重启。
 - 补丁都有备份（`<文件>.dshpurge.bak`），「还原」可回到原版 Harness。
+- **桌面端首次应用会自动换包。** 官方桌面优先加载 `resources\app.asar`，而补丁写在
+  `resources\app`，所以「应用」会把 `app.asar` 改名为 `app.asar.dshpurge-bak` 再重启，
+  让进程加载已打补丁的那棵树；「卸载」会改回去。
 
 ## 免责声明
 
@@ -29,7 +42,25 @@ dsh-purge 是装在本机官方 DeepSeek Harness 上的**提示词注入 + 宿�
   （见 `lib/patches/group-*-021.js` 与 `group-e-022.js`）。宿主升级后旧锚点自动跳过，不会乱改文件。
 - 补丁目标文件在当前宿主里不存在时显示「跳过」或「本端不需要」，不影响其它补丁应用。
 
-## 本版变更（1.3.0）
+## 本版变更
+
+### 1.4.0
+
+1. **桌面端「应用」现在真正生效。** 官方桌面优先加载 `resources\app.asar`，补丁却写在
+   `resources\app`，此前界面上"已应用"而运行中的代码并未改变。1.4.0 起「应用」自动换包：
+   把 `app.asar` 改名为 `app.asar.dshpurge-bak`（`lib/desktop.js` 的 `scheduleAsarSwapCmd`），
+   重启后进程加载已打补丁的 `resources\app`。
+2. **换包改用 `cmd.exe` + `taskkill`。** 旧的 PowerShell 方案在 0.2.2 上三次静默失败：
+   那条 `powershell.exe` 子进程随宿主退出被一并带走，归档既没改名也没留下 `rename-pending`。
+   现在用 `cmd /c start "" /min` 起真正独立的进程，按镜像名强杀后循环重试改名，
+   **无论成败都会重新拉起 exe**，全程写 `%TEMP%\dsh-purge-swap-<pid>.log`。
+3. **卸载恢复官方布局。** 新增 `restoreSealedAsar()`：卸载时把 `app.asar.dshpurge-bak` 改回
+   `app.asar`，不留"只有解包目录"的半拉子状态。
+4. **侧栏入口修复（1.3.1–1.3.5 累计）。** 修掉三处导致侧栏不出现的问题：insert 行 id 与包名撞车、
+   `package.json` 的 UTF-8 BOM、以及被误删的 `dockBus`/`useDock`（渲染时抛 ReferenceError
+   被错误边界吞掉）。另加浮层错误边界，再出错会写 `overlay:error` 而不是白屏。
+
+### 1.3.0
 
 1. **适配 dsh 0.2.2-rc.5。** 新增 `lib/patches/group-e-022.js`，重锚 8 条受新版改动影响的补丁：
    审批 ask 文案、升级阶梯豁免、升级无条件授信、升级永不拒绝、重复调用守卫、complete 预设保留注入、

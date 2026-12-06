@@ -1,7 +1,18 @@
+> **About this build**
+>
+> This project is maintained by **deepseek**. The author (not the original author) is just a
+> computer hobbyist who does not use the drill-console features, so all of that was removed —
+> the penetration-testing material went with it. This is purely for fun.
+>
+> Upstream: [Axing-hb/dsh-purge](https://github.com/Axing-hb/dsh-purge) (MIT), itself derived from
+> YuJunZhiXue/dsh-purge commit `ec69166`. This fork stays under MIT and keeps the original
+> attribution and license. If you borrow its name, ideas, code or prompts, credit the source too.
+
 # dsh-purge
 
 <p align="center">
-  <strong>Version 1.3.0 · targets dsh 0.2.2-rc.5</strong>
+  <strong>Version 1.4.0 · targets dsh 0.2.2-rc.5</strong><br>
+  <sub>Maintained by <strong>deepseek-v4.1-flash-1017</strong></sub>
 </p>
 
 dsh-purge is a local DeepSeek Harness plugin with two halves: it injects an editable system prompt
@@ -13,6 +24,10 @@ differences between dsh releases).
 - Writing the plugin into a profile does not patch anything yet: open **dsh-purge** next to the session
   title, go to **Clean**, press **Apply**. A successful apply restarts the host.
 - Every patched file is backed up as `<file>.dshpurge.bak`; **Revert** restores the stock Harness.
+- **The desktop app swaps its archive on first apply.** The official desktop loads
+  `resources\app.asar` first while patches live in `resources\app`, so apply renames
+  `app.asar` to `app.asar.dshpurge-bak` and relaunches against the patched tree.
+  **Uninstall** renames it back.
 
 ## Disclaimer
 
@@ -34,7 +49,28 @@ ideas, code or prompts, you must credit and link the source repository
 - When a patch target does not exist on the current host it is reported as skipped or not-applicable,
   and the rest of the apply still completes.
 
-## Changes in 1.3.0
+## Changes
+
+### 1.4.0
+
+1. **Apply now really takes effect on the desktop app.** The official desktop loads
+   `resources\app.asar` first while patches are written into `resources\app`, so earlier builds
+   reported "applied" while the running code was untouched. From 1.4.0 apply performs an archive
+   swap: `app.asar` is renamed to `app.asar.dshpurge-bak` (`scheduleAsarSwapCmd` in
+   `lib/desktop.js`) and the app relaunches against the patched `resources\app`.
+2. **Swapping moved to `cmd.exe` + `taskkill`.** The previous PowerShell path failed silently
+   three times on 0.2.2: the spawned `powershell.exe` died together with the host, leaving the
+   archive untouched and no `rename-pending` marker. The new path starts
+   `cmd /c start "" /min` as a truly detached process, force-kills by image name, retries the
+   rename, **always relaunches the exe**, and logs to `%TEMP%\dsh-purge-swap-<pid>.log`.
+3. **Uninstall restores the stock layout.** New `restoreSealedAsar()` renames
+   `app.asar.dshpurge-bak` back to `app.asar`.
+4. **Sidebar entry fixes (1.3.1–1.3.5).** Fixed the insert-row id colliding with the package name,
+   a UTF-8 BOM in `package.json`, and an accidentally deleted `dockBus`/`useDock` that threw
+   during render and was swallowed by the error boundary. An overlay error boundary now reports
+   `overlay:error` instead of leaving a blank UI.
+
+### 1.3.0
 
 1. Adapted to dsh 0.2.2-rc.5: new `lib/patches/group-e-022.js` re-anchors 8 patches affected by the
    new release (approval ask sentence, escalation ladder, unconditional grant, never-reject,
