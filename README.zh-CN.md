@@ -3,9 +3,10 @@
 > 该项目由 **deepseek** 维护。作者（非原作者）只是计算机爱好者，不玩演练台相关的内容，
 > 所以相关的内容都删掉了，渗透相关的也删了，自己只是单纯想玩玩。
 >
-> 原项目为 [Axing-hb/dsh-purge](https://github.com/Axing-hb/dsh-purge)（MIT），
-> 上游源自 YuJunZhiXue/dsh-purge 提交 `ec69166`。本项目按 MIT 协议继续发布，
-> 保留原作者署名与许可；若你借用本项目的名称、思路、代码或提示词，请同样署名并注明来源。
+> **本项目不是原创。** 上游是 [YuJunZhiXue/dsh-purge](https://github.com/YuJunZhiXue/dsh-purge)
+> （MIT，本仓库基于其提交 `ec69166`）。原作者、版权声明与 MIT 许可全部保留；
+> 本仓库只做删减与适配，功劳归上游。
+> 若你借用本项目的名称、思路、代码或提示词，请一并署名上游与来源。
 
 # dsh-purge
 

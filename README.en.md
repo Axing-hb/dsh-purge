@@ -4,9 +4,11 @@
 > computer hobbyist who does not use the drill-console features, so all of that was removed —
 > the penetration-testing material went with it. This is purely for fun.
 >
-> Upstream: [Axing-hb/dsh-purge](https://github.com/Axing-hb/dsh-purge) (MIT), itself derived from
-> YuJunZhiXue/dsh-purge commit `ec69166`. This fork stays under MIT and keeps the original
-> attribution and license. If you borrow its name, ideas, code or prompts, credit the source too.
+> **This is not original work.** Upstream is
+> [YuJunZhiXue/dsh-purge](https://github.com/YuJunZhiXue/dsh-purge) (MIT; this repository is based
+> on commit `ec69166`). The original author, copyright notice and MIT license are all kept; this
+> fork only deletes and adapts. Credit belongs upstream.
+> If you borrow its name, ideas, code or prompts, credit upstream and link the source.
 
 # dsh-purge
 
