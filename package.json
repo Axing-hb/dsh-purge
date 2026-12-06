@@ -9,10 +9,6 @@
       "default": "./lib/index.js"
     },
     "./client": "./client.js",
-    "./redteam": "./lib/redteam/index.js",
-    "./redteam/store": "./lib/redteam/store.js",
-    "./redteam/ui": "./lib/redteam/ui.js",
-    "./redteam/tools": "./lib/redteam/tools.js",
     "./package.json": "./package.json"
   },
   "bin": {
@@ -36,7 +32,6 @@
   ],
   "scripts": {
     "embed-prompt": "node scripts/embed-default-prompt.mjs",
-    "build:client": "node scripts/build-client.mjs",
     "verify:anchors": "node scripts/verify-anchors.mjs"
   },
   "license": "MIT",
