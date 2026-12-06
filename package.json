@@ -19,7 +19,6 @@
     "!lib/default-prompt-inject.md",
     "bin",
     "docs",
-    "presets",
     "skills",
     "scripts",
     "client.js",
