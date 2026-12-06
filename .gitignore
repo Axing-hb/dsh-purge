@@ -38,3 +38,10 @@ default-prompt-inject.md
 
 # 锚点体检语料（scripts/fetch-corpus.mjs 下的），不进仓库
 /.anchor-corpus/
+
+# credentials must never be committed
+key.txt
+*.key.txt
+.env
+.env.*
+*token*.txt
