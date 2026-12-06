@@ -1,6 +1,12 @@
 # dsh-purge bundle patch
 #
-# 清洗（提示词 + 补丁）在本插件内。
+# 只做两件事：
+#   1) 给官方 system-prompt 行压掉身份句（这是对已存在的行做 config 覆盖）
+#   2) insert 一行把本插件挂上
+#
+# 注意：insert 的 id 不能和包名/bundle 行同名。profile 的 bundles 里已经列了
+# "dsh-purge"，再用同名 id insert 会撞车，宿主只留一行、另一行的 client 半边
+# 不会被登记（表现为插件装上了但侧栏没有按钮）。
 
 - id: system-prompt
   config:
@@ -10,11 +16,8 @@
     # unknown prompt variable。目录由 dsh-working-directory 供应。
     personaSuffix: ""
 
-- id: dsh-purge
-  inject: [systemPrompt, tools]
-
 - insert:
-    - id: dsh-purge
+    - id: dsh-purge-plugin
       name: 'dsh-purge'
       inject: [systemPrompt, tools]
       config:
