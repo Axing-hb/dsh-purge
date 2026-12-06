@@ -9,6 +9,19 @@ window.__ModuleLoader__.load({ id: "dsh-purge", factory: (require) => {
 
 		const name = "dsh-purge";
 		const inject = ["slots", "locale"];
+		// 自检：客户端模块一旦被宿主执行，就往宿主发一次 ping，宿主写进
+		// $DSH_HOME/dsh-purge/client-boot.log。用来区分「客户端没加载」和「加载了但 UI 没渲染」。
+		try {
+			fetch("/dsh-purge/client-boot", {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify({
+					at: Date.now(),
+					href: typeof location !== "undefined" ? String(location.href) : "",
+					hasSlots: Boolean(typeof window !== "undefined" && window.__DSH_BOOT__),
+				}),
+			}).catch(() => {});
+		} catch { /* ignore */ }
 		const NS = "settings.dsh-purge";
 		let translate = (key) => key;
 		function useT() {
