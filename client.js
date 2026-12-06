@@ -3922,15 +3922,35 @@ body[data-ds-dark-theme] .dshp-rewind-item span{color:var(--dsw-alias-label-tert
 			ctx.effect(() => installRewindWatch(ctx), "dsh-purge: rewind watch");
 		}
 
+		// 分阶段自检：写进 $DSH_HOME/dsh-purge/client-boot.log，用来定位卡在哪一步。
+		function dshPurgeTrace(stage, extra) {
+			try {
+				fetch("/dsh-purge/client-boot", {
+					method: "POST",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(Object.assign({ stage: String(stage) }, extra || {})),
+				}).catch(() => {});
+			} catch { /* ignore */ }
+		}
+
 		function apply(ctx) {
+			dshPurgeTrace("apply:start", { hasSlots: Boolean(ctx && ctx.slots), hasLocale: Boolean(ctx && ctx.locale) });
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "dsh-purge: dictionaries");
 			const t = ctx.locale.bind(NS);
 			translate = t;
-			ctx.slots.inject("shell.overlay", () => ctx.slots.register({
-				name: "shell.overlay",
-				id: "dsh-purge-dock",
-				order: 50,
-			}, () => h(react.Fragment, null, h(WelcomeNotice), h(PurgeLauncher), h(PurgeDock), h(HeroNewSessionMount), h(TabRowPurgeMount))));
+			try {
+				ctx.slots.inject("shell.overlay", () => ctx.slots.register({
+					name: "shell.overlay",
+					id: "dsh-purge-dock",
+					order: 50,
+				}, () => {
+					dshPurgeTrace("overlay:render");
+					return h(react.Fragment, null, h(WelcomeNotice), h(PurgeLauncher), h(PurgeDock), h(HeroNewSessionMount), h(TabRowPurgeMount));
+				}));
+				dshPurgeTrace("apply:slots-injected");
+			} catch (e) {
+				dshPurgeTrace("apply:slots-throw", { msg: String((e && e.message) || e).slice(0, 200) });
+			}
 			// 兜底入口：槽位没被渲染（宿主改版/槽名变化）时，用 createRoot 把整棵浮层挂到 body，
 			// 否则用户会看到“插件装上了但没有任何入口”。槽位正常渲染时这里什么都不做。
 			ctx.effect(() => {
@@ -3941,7 +3961,13 @@ body[data-ds-dark-theme] .dshp-rewind-item span{color:var(--dsw-alias-label-tert
 					if (document.querySelector("[data-dsh-purge-fallback='1']")) return;
 					let rd = null;
 					try { rd = require("react-dom"); } catch { rd = null; }
-					if (!rd || typeof rd.createRoot !== "function") return;
+					dshPurgeTrace("fallback:probe", {
+						hasRd: Boolean(rd),
+						hasCreateRoot: Boolean(rd && typeof rd.createRoot === "function"),
+						hasRender: Boolean(rd && typeof rd.render === "function"),
+					});
+					if (!rd) return;
+					if (typeof rd.createRoot !== "function" && typeof rd.render !== "function") return;
 					const host = document.createElement("div");
 					host.setAttribute("data-dsh-purge-fallback", "1");
 					document.body.appendChild(host);
@@ -3949,10 +3975,19 @@ body[data-ds-dark-theme] .dshp-rewind-item span{color:var(--dsw-alias-label-tert
 					style.setAttribute("data-dsh-purge-ui", "1");
 					style.textContent = PURGE_CSS;
 					document.head.appendChild(style);
-					const root = rd.createRoot(host);
-					root.render(h(react.Fragment, null, h(PurgeLauncher), h(PurgeDock)));
+					const tree = h(react.Fragment, null, h(PurgeLauncher), h(PurgeDock));
+					let unmount = () => {};
+					if (typeof rd.createRoot === "function") {
+						const root = rd.createRoot(host);
+						root.render(tree);
+						unmount = () => { try { root.unmount(); } catch { /* ignore */ } };
+					} else {
+						rd.render(tree, host);
+						unmount = () => { try { rd.unmountComponentAtNode(host); } catch { /* ignore */ } };
+					}
+					dshPurgeTrace("fallback:mounted");
 					cleanup = () => {
-						try { root.unmount(); } catch { /* ignore */ }
+						unmount();
 						try { host.remove(); } catch { /* ignore */ }
 						try { style.remove(); } catch { /* ignore */ }
 					};
